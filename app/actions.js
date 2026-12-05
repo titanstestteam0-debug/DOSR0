@@ -343,3 +343,54 @@ export async function deleteCharacter(fd) {
   revalidatePath('/panel/characters');
   return go('/panel/characters', 'ok', 'Character deleted.');
 }
+
+/* ------------------------- site pages, role/permission matrix ------------------------- */
+
+export async function savePage(fd) {
+  const me = await requirePerm('content.write');
+  const slug = str(fd, 'slug', 40);
+  const title = str(fd, 'title', 150);
+  const body = str(fd, 'body', 60000);
+  try {
+    if (!title || !body) throw new UserError('Fill in the title and the text.');
+    const [p] = await q('SELECT slug FROM site_pages WHERE slug = ?', [slug]);
+    if (!p) throw new UserError('Page not found.');
+    await q('UPDATE site_pages SET title = ?, body = ?, updated_by = ? WHERE slug = ?', [title, body, me.id, slug]);
+  } catch (e) {
+    return fail('/panel/pages', e);
+  }
+  revalidatePath('/', 'layout');
+  return go('/panel/pages', 'ok', 'Page saved.');
+}
+
+export async function saveMatrix(fd) {
+  const me = await requirePerm('personnel.manage');
+  const pairs = fd
+    .getAll('rp')
+    .map(String)
+    .filter((v) => /^\d+:\d+$/.test(v))
+    .map((v) => v.split(':').map(Number));
+  try {
+    const [adm] = await q(
+      "SELECT r.id AS rid, p.id AS pid FROM roles r JOIN permissions p ON p.code = 'personnel.manage' WHERE r.code = 'ADMIN'",
+    );
+    if (!adm || !pairs.some(([r, p]) => r === adm.rid && p === adm.pid)) {
+      throw new UserError('The ADMIN role must keep the personnel.manage permission.');
+    }
+    await withTx(async (c) => {
+      await c.query(
+        `DELETE FROM role_permissions
+         WHERE role_id IN (SELECT id FROM roles WHERE is_active = 1)
+           AND permission_id IN (SELECT id FROM permissions WHERE is_active = 1)`,
+      );
+      for (const [r, p] of pairs) {
+        await c.query('INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?,?)', [r, p]);
+      }
+      await audit(c, me.id, 'access.matrix_save', 'role_permissions', 'all', { count: pairs.length });
+    });
+  } catch (e) {
+    return fail('/panel/matrix', e);
+  }
+  revalidatePath('/panel/matrix');
+  return go('/panel/matrix', 'ok', 'Permissions saved.');
+}

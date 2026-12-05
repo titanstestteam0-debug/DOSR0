@@ -5,6 +5,9 @@ Panel (login with a personnel code such as DOSR-AD-DR-001): personnel accounts, 
 (divisions, ranks, roles, ...), lore logs and characters with photos.
 
 ## 1. Database
+After `dosr-setup.sql`, also run `database/002-site-pages.sql` (adds the editable Rules, Join, FAQ, Staff, Updates,
+Prologue and OC template pages): `node run-sql.mjs 002-site-pages.sql` from the `database` folder.
+
 Run `database/dosr-setup.sql` (with `database/run-sql.mjs`) and `database/seed-admin.mjs` first (already done if your `dosr` database has 16 tables
 and the account DOSR-AD-DR-001).
 
@@ -36,8 +39,10 @@ and the account DOSR-AD-DR-001).
 - Changing a rank creates a new code. The old code is kept in `personnel_code_history`; logging in with it
   and the right password shows the new code.
 
+## Editing the public pages
+Directors write Rules, How to join, FAQ, Staff and contact, Updates log, the prologue and the OC template
+under Panel, Content, Site pages. Format: `## Heading`, `- bullet`, `1. step`, blank line between paragraphs.
+
 ## Not built yet
-- Pages for Rules, How to join and FAQ, and the Role/Permissions tick-box matrix
-  (roles and permissions themselves can be edited under Access control).
 - A page where a member changes their own password.
-- Highlighting the current page in the panel sidebar.
+- Descriptions of the four recruitment tracks and the OOC conduct text (placeholders until you write them).
